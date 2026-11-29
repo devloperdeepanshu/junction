@@ -17,7 +17,7 @@ function Navbar() {
           </div>
           <div>
             <h1 className="font-display font-bold text-xl tracking-wide">
-              FOOD<span className="text-red-500">HUB</span>
+              CHAAP<span className="text-red-500">JUNCTION</span>
             </h1>
             <p className="text-[9px] text-gray-500 tracking-[3px]">
               TASTE THE DIFFERENCE

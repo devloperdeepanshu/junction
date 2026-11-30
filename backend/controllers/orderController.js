@@ -10,6 +10,7 @@ function validPhone(phone) {
   return /^\+?[0-9]{10,15}$/.test(phone);
 }
 
+// CREATE NEW ORDER
 async function createOrder(req, res) {
   try {
     const {
@@ -67,7 +68,10 @@ async function createOrder(req, res) {
       });
     }
 
-    if (orderType === "dine-in" && !String(tableNumber || "").trim()) {
+    if (
+      orderType === "dine-in" &&
+      !String(tableNumber || "").trim()
+    ) {
       return res.status(400).json({
         success: false,
         message: "Table number is required."
@@ -95,64 +99,9 @@ async function createOrder(req, res) {
       });
     }
 
-async function getCustomerOrders(req, res) {
-  try {
-    const phone = normalizePhone(req.body.phone);
-
-    if (!validPhone(phone)) {
-      return res.status(400).json({
-        success: false,
-        message: "Please enter a valid phone number."
-      });
-    }
-
-    const orders = await Order.find({
-      "customer.phone": phone
-    })
-      .select(
-        "orderNumber brandId orderType items subtotal deliveryFee totalAmount paymentMethod paymentStatus orderStatus statusHistory rejectionReason createdAt updatedAt"
-      )
-      .sort({ createdAt: -1 })
-      .limit(50)
-      .lean();
-
-    const activeStatuses = [
-      "pending",
-      "accepted",
-      "preparing",
-      "ready",
-      "out-for-delivery"
-    ];
-
-    const currentOrders = orders.filter((order) =>
-      activeStatuses.includes(order.orderStatus)
-    );
-
-    const pastOrders = orders.filter(
-      (order) => !activeStatuses.includes(order.orderStatus)
-    );
-
-    return res.json({
-      success: true,
-      currentOrders,
-      pastOrders
-    });
-
-  } catch (error) {
-    console.error("Get customer orders error:", error);
-
-    return res.status(500).json({
-      success: false,
-      message: "Unable to fetch customer orders."
-    });
-  }
-}
-
     const verified = calculateVerifiedItems(brandId, items);
 
-    // Delivery fee remains zero until a real delivery-fee policy is configured.
     const deliveryFee = 0;
-
     const totalAmount = verified.subtotal + deliveryFee;
 
     const order = await Order.create({
@@ -228,6 +177,7 @@ async function getCustomerOrders(req, res) {
         createdAt: order.createdAt
       }
     });
+
   } catch (error) {
     if (
       error.message.startsWith("Invalid menu item") ||
@@ -247,6 +197,60 @@ async function getCustomerOrders(req, res) {
     return res.status(500).json({
       success: false,
       message: "Unable to place order."
+    });
+  }
+}
+
+// GET CUSTOMER ORDER HISTORY BY PHONE
+async function getCustomerOrders(req, res) {
+  try {
+    const phone = normalizePhone(req.body.phone);
+
+    if (!validPhone(phone)) {
+      return res.status(400).json({
+        success: false,
+        message: "Please enter a valid phone number."
+      });
+    }
+
+    const orders = await Order.find({
+      "customer.phone": phone
+    })
+      .select(
+        "orderNumber brandId orderType items subtotal deliveryFee totalAmount paymentMethod paymentStatus orderStatus statusHistory rejectionReason createdAt updatedAt"
+      )
+      .sort({ createdAt: -1 })
+      .limit(50)
+      .lean();
+
+    const activeStatuses = [
+      "pending",
+      "accepted",
+      "preparing",
+      "ready",
+      "out-for-delivery"
+    ];
+
+    const currentOrders = orders.filter((order) =>
+      activeStatuses.includes(order.orderStatus)
+    );
+
+    const pastOrders = orders.filter(
+      (order) => !activeStatuses.includes(order.orderStatus)
+    );
+
+    return res.json({
+      success: true,
+      currentOrders,
+      pastOrders
+    });
+
+  } catch (error) {
+    console.error("Get customer orders error:", error);
+
+    return res.status(500).json({
+      success: false,
+      message: "Unable to fetch customer orders."
     });
   }
 }

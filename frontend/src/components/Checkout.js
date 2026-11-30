@@ -453,7 +453,6 @@ function Checkout() {
               Final amount is calculated and verified by the server.
             </p>
           </aside>
-
         </div>
       </div>
     </main>

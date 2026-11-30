@@ -14,7 +14,7 @@ const app = express();
 app.use(helmet());
 
 app.use(cors({
-  origin: process.env.CLIENT_URL || "https://junction-6sxrpa7p4-devloperdeepanshus-projects.vercel.app/",
+  origin: process.env.CLIENT_URL || "https://chaap-junctionn.onrender.com/",
   credentials: true
 }));
 app.use(express.json({ limit: "1mb" }));

@@ -14,5 +14,12 @@ async function trackOrder(orderNumber, trackingToken) {
 
   return response.data;
 }
+async function getCustomerOrders(phone) {
+  const response = await api.post("/orders/my-orders", {
+    phone
+  });
 
-export { placeOrder, trackOrder };
+  return response.data;
+}
+
+export { placeOrder, trackOrder, getCustomerOrders };

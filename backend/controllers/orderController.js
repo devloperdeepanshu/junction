@@ -95,6 +95,59 @@ async function createOrder(req, res) {
       });
     }
 
+async function getCustomerOrders(req, res) {
+  try {
+    const phone = normalizePhone(req.body.phone);
+
+    if (!validPhone(phone)) {
+      return res.status(400).json({
+        success: false,
+        message: "Please enter a valid phone number."
+      });
+    }
+
+    const orders = await Order.find({
+      "customer.phone": phone
+    })
+      .select(
+        "orderNumber brandId orderType items subtotal deliveryFee totalAmount paymentMethod paymentStatus orderStatus statusHistory rejectionReason createdAt updatedAt"
+      )
+      .sort({ createdAt: -1 })
+      .limit(50)
+      .lean();
+
+    const activeStatuses = [
+      "pending",
+      "accepted",
+      "preparing",
+      "ready",
+      "out-for-delivery"
+    ];
+
+    const currentOrders = orders.filter((order) =>
+      activeStatuses.includes(order.orderStatus)
+    );
+
+    const pastOrders = orders.filter(
+      (order) => !activeStatuses.includes(order.orderStatus)
+    );
+
+    return res.json({
+      success: true,
+      currentOrders,
+      pastOrders
+    });
+
+  } catch (error) {
+    console.error("Get customer orders error:", error);
+
+    return res.status(500).json({
+      success: false,
+      message: "Unable to fetch customer orders."
+    });
+  }
+}
+
     const verified = calculateVerifiedItems(brandId, items);
 
     // Delivery fee remains zero until a real delivery-fee policy is configured.
@@ -198,4 +251,4 @@ async function createOrder(req, res) {
   }
 }
 
-export { createOrder };
+export { createOrder, getCustomerOrders };

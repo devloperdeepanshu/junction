@@ -14,7 +14,7 @@ import Checkout from "./components/Checkout";
 
 import AdminLogin from "./pages/AdminLogin";
 import AdminDashboard from "./pages/AdminDashboard";
-
+import OrderTracking from "./pages/OrderTracking";
 
 function AppContent() {
   const location = useLocation();
@@ -36,6 +36,8 @@ function AppContent() {
         <Route path="/cart" element={<Cart />} />
 
         <Route path="/checkout" element={<Checkout />} />
+        <Route path="/track-order" element={<OrderTracking />} />
+
 
 
         {/* Admin Login */}

@@ -5,7 +5,6 @@ import { useState } from "react";
 
 function Navbar() {
   const [mobileMenu, setMobileMenu] = useState(false);
-  
 
   return (
     <nav className="fixed top-0 left-0 w-full z-50 bg-[#090909]/90 backdrop-blur-xl border-b border-white/10">
@@ -15,13 +14,21 @@ function Navbar() {
           <div className="w-11 h-11 rounded-xl bg-red-600 flex items-center justify-center">
             <UtensilsCrossed size={22} />
           </div>
+
           <div>
             <h1 className="font-display font-bold text-xl tracking-wide">
               CHAAP<span className="text-red-500">JUNCTION</span>
             </h1>
-            <p className="text-[9px] text-gray-500 tracking-[3px]">
-              TASTE THE DIFFERENCE
-            </p>
+
+            <div className="flex items-center gap-2 mt-1">
+              <span className="text-[9px] text-gray-500 tracking-[2px]">
+                TASTE THE DIFFERENCE
+              </span>
+
+              <span className="text-[8px] font-bold tracking-wider text-green-400 bg-green-500/10 border border-green-500/30 px-2 py-0.5 rounded-full">
+                PURE VEG
+              </span>
+            </div>
           </div>
         </Link>
 

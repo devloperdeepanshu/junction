@@ -1,6 +1,6 @@
 
 import { Link } from "react-router-dom";
-import { ArrowUpRight, Clock3, Utensils } from "lucide-react";
+import { ArrowUpRight, Clock3, Utensils, Leaf } from "lucide-react";
 
 function RestaurantCard({ restaurant }) {
   const isDosa = restaurant.id === "dosa-junction";
@@ -17,12 +17,24 @@ function RestaurantCard({ restaurant }) {
       }`} />
 
       <div className="relative p-7 sm:p-9">
+
         <div className="flex justify-between items-start">
-          <span className={`text-xs tracking-[3px] font-semibold ${
-            isDosa ? "text-emerald-400" : "text-red-400"
-          }`}>
-            {isDosa ? "SOUTH INDIAN SPECIAL" : "NORTH INDIAN SPECIAL"}
-          </span>
+          <div>
+            <span className={`text-xs tracking-[3px] font-semibold ${
+              isDosa ? "text-emerald-400" : "text-red-400"
+            }`}>
+              {isDosa ? "SOUTH INDIAN SPECIAL" : "NORTH INDIAN SPECIAL"}
+            </span>
+
+            {!isDosa && (
+              <div className="mt-3 inline-flex items-center gap-1.5 rounded-full bg-green-500/10 border border-green-500/30 px-3 py-1.5 text-green-400">
+                <Leaf size={12} />
+                <span className="text-[10px] font-bold tracking-widest">
+                  PURE VEG
+                </span>
+              </div>
+            )}
+          </div>
 
           <div className={`w-12 h-12 rounded-2xl flex items-center justify-center ${
             isDosa ? "bg-emerald-500/10 text-emerald-400" : "bg-red-500/10 text-red-400"
@@ -45,6 +57,7 @@ function RestaurantCard({ restaurant }) {
           <span className="flex items-center gap-2">
             <Clock3 size={15} /> Freshly prepared
           </span>
+
           <span className="flex items-center gap-2">
             <Utensils size={15} /> Pure Veg
           </span>

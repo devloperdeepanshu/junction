@@ -1,6 +1,6 @@
 
 import { Link } from "react-router-dom";
-import { ArrowRight, Utensils } from "lucide-react";
+import { ArrowRight, Utensils, Leaf } from "lucide-react";
 
 import { CHAAP_JUNCTION_DATA } from "../data/chaapData";
 import { DOSA_JUNCTION_DATA } from "../data/dosaData";
@@ -64,6 +64,7 @@ function Home() {
         <div className="grid gap-6 md:grid-cols-2">
           {brands.map(function (brand) {
             const data = brand.data;
+            const isChaap = data.id === "chaap-junction";
 
             return (
               <Link
@@ -89,6 +90,15 @@ function Home() {
                   <h3 className="text-4xl font-black sm:text-5xl">
                     {data.name}
                   </h3>
+
+                  {isChaap && (
+                    <div className="mt-4 inline-flex items-center gap-2 rounded-full border border-green-500/30 bg-green-500/10 px-3 py-1.5 text-green-400">
+                      <Leaf size={13} />
+                      <span className="text-[10px] font-bold tracking-[0.2em]">
+                        PURE VEG
+                      </span>
+                    </div>
+                  )}
 
                   <p className="mt-4 max-w-sm text-sm leading-6 text-neutral-400">
                     {brand.description}

@@ -5,7 +5,7 @@ function normalizeOrigin(origin = "") {
 function getAllowedOrigins() {
   const raw = [
     process.env.CLIENT_URL || "https://chaap-junctionn.onrender.com",
-    process.env.ADMIN_URL || "",
+    process.env.ADMIN_URL || "https://junction-9jnr.onrender.com",
   ]
     .join(",")
     .split(",")

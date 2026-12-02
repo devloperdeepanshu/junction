@@ -299,6 +299,12 @@ function AdminDashboard() {
         return;
       }
 
+      // If a dine-in socket event arrives without tableNumber, fetch full order first so voice announces the table.
+      if (payload.orderType === "dine-in" && !payload.tableNumber) {
+        loadDashboard(true);
+        return;
+      }
+
       if (orderId) {
         seenOrderIdsRef.current.add(orderId);
       }
@@ -556,11 +562,11 @@ function AdminDashboard() {
               <button
                 type="button"
                 onClick={testSound}
-                title="Test new order sound"
-                className="hidden sm:flex items-center gap-1.5 rounded-xl border border-white/10 bg-[#151515] px-3 py-2.5 text-xs text-neutral-300 hover:text-white"
+                title="Test bell and voice alert"
+                className="flex items-center gap-1.5 rounded-xl border border-white/10 bg-[#151515] px-3 py-2.5 text-xs text-neutral-300 hover:text-white"
               >
                 <BellRing size={15} className="text-amber-400" />
-                Test Ting
+                <span className="hidden sm:inline">Test Alert</span>
               </button>
 
               <button

@@ -2,7 +2,6 @@
 import mongoose from "mongoose";
 import ExcelJS from "exceljs";
 import Order from "../models/Order.js";
-import { sendOrderStatusSms } from "../services/smsService.js";
 
 // India timezone: IST is UTC+05:30.
 function getIndiaToday() {
@@ -210,9 +209,6 @@ async function updateOrderStatus(req, res) {
       orderStatus: order.orderStatus,
       updatedAt: new Date()
     });
-
-    // Notify customer via SMS on key status transitions (e.g. out-for-delivery, delivered).
-    void sendOrderStatusSms(order, order.orderStatus);
 
     return res.json({
       success: true,

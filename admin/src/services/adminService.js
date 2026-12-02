@@ -1,9 +1,8 @@
-
 import api from "./api";
 
 async function getAdminOrders({ view = "active", status = "", brandId = "", page = 1 } = {}) {
   const response = await api.get("/admin/orders", {
-    params: { view, status, brandId, page }
+    params: { view, status, brandId, page },
   });
 
   return response.data;
@@ -12,23 +11,21 @@ async function getAdminOrders({ view = "active", status = "", brandId = "", page
 async function updateAdminOrderStatus(orderId, status, note = "") {
   const response = await api.patch(`/admin/orders/${orderId}/status`, {
     status,
-    note
+    note,
   });
 
   return response.data;
 }
 
 async function markCashCollected(orderId) {
-  const response = await api.patch(
-    `/admin/orders/${orderId}/collect-cash`
-  );
+  const response = await api.patch(`/admin/orders/${orderId}/collect-cash`);
 
   return response.data;
 }
 
 async function getDailyReport(date) {
   const response = await api.get("/admin/orders/reports/daily", {
-    params: { date }
+    params: { date },
   });
 
   return response.data;
@@ -37,12 +34,12 @@ async function getDailyReport(date) {
 async function downloadDailyExcel(date) {
   const response = await api.get("/admin/orders/reports/daily/excel", {
     params: { date },
-    responseType: "blob"
+    responseType: "blob",
   });
 
   const fileUrl = window.URL.createObjectURL(
     new Blob([response.data], {
-      type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+      type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
     })
   );
 
@@ -62,5 +59,5 @@ export {
   updateAdminOrderStatus,
   markCashCollected,
   getDailyReport,
-  downloadDailyExcel
+  downloadDailyExcel,
 };

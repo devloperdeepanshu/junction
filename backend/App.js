@@ -8,13 +8,14 @@ import dns from "node:dns";
 import orderRoutes from "./routes/orderRoutes.js";
 import adminOrderRoutes from "./routes/adminOrderRoutes.js";
 import trackingRoutes from "./routes/trackingRoutes.js";
+import { corsOriginValidator } from "./config/cors.js";
 dns.setServers(["8.8.8.8", "8.8.4.4"]);
 const app = express();
 
 app.use(helmet());
 
 app.use(cors({
-  origin: process.env.CLIENT_URL || "https://chaap-junctionn.onrender.com/",
+  origin: corsOriginValidator,
   credentials: true
 }));
 app.use(express.json({ limit: "1mb" }));

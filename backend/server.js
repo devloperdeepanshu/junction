@@ -9,6 +9,7 @@ import { Server } from "socket.io";
 
 import app from "./App.js";
 import connectDB from "./config/db.js";
+import { corsOriginValidator } from "./config/cors.js";
 import User from "./models/User.js";
 import Order from "./models/Order.js";
 
@@ -19,7 +20,7 @@ const server = http.createServer(app);
 
 const io = new Server(server, {
   cors: {
-    origin: process.env.CLIENT_URL,
+    origin: corsOriginValidator,
     methods: ["GET", "POST"],
     credentials: true
   }

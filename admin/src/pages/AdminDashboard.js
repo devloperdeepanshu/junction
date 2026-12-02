@@ -1,5 +1,4 @@
-
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { motion } from "framer-motion";
 
@@ -22,8 +21,19 @@ import {
   Download,
   AlertCircle,
   ChefHat,
+  Volume2,
+  VolumeX,
+  BellRing,
 } from "lucide-react";
 
+import { useAuth } from "../context/AuthContext";
+import { connectOwnerSocket } from "../services/socket";
+import {
+  getSoundEnabled,
+  playNewOrderSound,
+  setSoundEnabled as persistSoundEnabled,
+  unlockAudio,
+} from "../utils/notificationSound";
 import {
   getAdminOrders,
   updateAdminOrderStatus,
@@ -123,6 +133,7 @@ function StatCard({ title, value, icon: Icon, color }) {
 
 function AdminDashboard() {
   const navigate = useNavigate();
+  const { token, user, logout: authLogout } = useAuth();
 
   const [tab, setTab] = useState("overview");
   const [view, setView] = useState("active");
@@ -140,6 +151,62 @@ function AdminDashboard() {
   const [error, setError] = useState("");
   const [mobileMenu, setMobileMenu] = useState(false);
 
+  const [soundEnabled, setSoundEnabled] = useState(() => getSoundEnabled());
+  const [audioBlocked, setAudioBlocked] = useState(false);
+  const [newOrderAlert, setNewOrderAlert] = useState(null);
+
+  const seenOrderIdsRef = useRef(new Set());
+  const initializedOrdersRef = useRef(false);
+  const soundEnabledRef = useRef(soundEnabled);
+
+  useEffect(() => {
+    soundEnabledRef.current = soundEnabled;
+  }, [soundEnabled]);
+
+  const notifyNewOrder = useCallback(async (order) => {
+    setNewOrderAlert({
+      orderNumber: order.orderNumber || "New",
+      totalAmount: order.totalAmount,
+      brandId: order.brandId,
+    });
+
+    if (!soundEnabledRef.current) return;
+
+    const played = await playNewOrderSound();
+    setAudioBlocked(!played);
+  }, []);
+
+  useEffect(() => {
+    if (!newOrderAlert) return undefined;
+
+    const timer = setTimeout(() => {
+      setNewOrderAlert(null);
+    }, 8000);
+
+    return () => clearTimeout(timer);
+  }, [newOrderAlert]);
+
+  useEffect(() => {
+    async function handleFirstInteraction() {
+      const unlocked = await unlockAudio();
+      if (unlocked) {
+        setAudioBlocked(false);
+      }
+    }
+
+    window.addEventListener("pointerdown", handleFirstInteraction, { passive: true });
+    window.addEventListener("keydown", handleFirstInteraction);
+
+    return () => {
+      window.removeEventListener("pointerdown", handleFirstInteraction);
+      window.removeEventListener("keydown", handleFirstInteraction);
+    };
+  }, []);
+
+  useEffect(() => {
+    initializedOrdersRef.current = false;
+  }, [view, brandId]);
+
   const loadDashboard = useCallback(async (background = false) => {
     if (background) {
       setRefreshing(true);
@@ -154,11 +221,41 @@ function AdminDashboard() {
       ]);
 
       if (orderResult.status === "fulfilled") {
-        setOrders(getOrders(orderResult.value));
+        const fetchedOrders = getOrders(orderResult.value);
+
+        if (!initializedOrdersRef.current) {
+          fetchedOrders.forEach((order) => {
+            if (order._id) {
+              seenOrderIdsRef.current.add(String(order._id));
+            }
+          });
+          initializedOrdersRef.current = true;
+        } else {
+          const freshPendingOrders = fetchedOrders.filter((order) => {
+            const id = String(order._id || "");
+            return (
+              id &&
+              order.orderStatus === "pending" &&
+              !seenOrderIdsRef.current.has(id)
+            );
+          });
+
+          fetchedOrders.forEach((order) => {
+            if (order._id) {
+              seenOrderIdsRef.current.add(String(order._id));
+            }
+          });
+
+          if (freshPendingOrders.length > 0 && view === "active") {
+            notifyNewOrder(freshPendingOrders[0]);
+          }
+        }
+
+        setOrders(fetchedOrders);
       } else {
         setError(
           orderResult.reason?.response?.data?.message ||
-          "Orders load nahi ho paaye."
+            "Orders load nahi ho paaye."
         );
       }
 
@@ -167,7 +264,7 @@ function AdminDashboard() {
       } else {
         setError(
           reportResult.reason?.response?.data?.message ||
-          "Report load nahi hui."
+            "Report load nahi hui."
         );
       }
     } catch (err) {
@@ -176,7 +273,7 @@ function AdminDashboard() {
       setLoading(false);
       setRefreshing(false);
     }
-  }, [view, brandId, date]);
+  }, [view, brandId, date, notifyNewOrder]);
 
   useEffect(() => {
     loadDashboard();
@@ -187,6 +284,49 @@ function AdminDashboard() {
 
     return () => clearInterval(interval);
   }, [loadDashboard]);
+
+  useEffect(() => {
+    if (!token || !process.env.REACT_APP_SOCKET_URL) return undefined;
+
+    const socket = connectOwnerSocket(token);
+
+    socket.on("new-order", (payload = {}) => {
+      const orderId = String(payload.orderId || payload._id || "");
+
+      if (orderId && seenOrderIdsRef.current.has(orderId)) {
+        return;
+      }
+
+      if (orderId) {
+        seenOrderIdsRef.current.add(orderId);
+      }
+
+      notifyNewOrder(payload);
+      loadDashboard(true);
+    });
+
+    return () => {
+      socket.disconnect();
+    };
+  }, [token, notifyNewOrder, loadDashboard]);
+
+  async function toggleSound() {
+    const next = !soundEnabled;
+    setSoundEnabled(next);
+    persistSoundEnabled(next);
+
+    if (next) {
+      const played = await playNewOrderSound({ force: true });
+      setAudioBlocked(!played);
+    } else {
+      setAudioBlocked(false);
+    }
+  }
+
+  async function testSound() {
+    const played = await playNewOrderSound({ force: true });
+    setAudioBlocked(!played);
+  }
 
   async function changeStatus(order, status) {
     let note = "";
@@ -205,7 +345,7 @@ function AdminDashboard() {
     } catch (err) {
       setError(
         err?.response?.data?.message ||
-        "Status update nahi hua. Order status aur payment check karo."
+          "Status update nahi hua. Order status aur payment check karo."
       );
     } finally {
       setActionLoading("");
@@ -228,7 +368,7 @@ function AdminDashboard() {
     } catch (err) {
       setError(
         err?.response?.data?.message ||
-        "Cash collection update nahi hui."
+          "Cash collection update nahi hui."
       );
     } finally {
       setActionLoading("");
@@ -242,7 +382,7 @@ function AdminDashboard() {
     } catch (err) {
       setError(
         err?.response?.data?.message ||
-        "Excel download nahi hui."
+          "Excel download nahi hui."
       );
     } finally {
       setExporting(false);
@@ -250,8 +390,8 @@ function AdminDashboard() {
   }
 
   function logout() {
-    sessionStorage.removeItem("ownerToken");
-    navigate("/admin/login", { replace: true });
+    authLogout();
+    navigate("/login", { replace: true });
   }
 
   const filteredOrders = orders.filter((order) => {
@@ -268,7 +408,6 @@ function AdminDashboard() {
     (order) => order.orderStatus === "pending"
   );
 
-  // FIX: Backend sends summary inside report.summary
   const summary = report.summary || {};
 
   const totalSales = Number(summary.totalSales || 0);
@@ -289,7 +428,6 @@ function AdminDashboard() {
   return (
     <div className="min-h-screen bg-[#090909] text-white">
       <div className="flex min-h-screen">
-
         {/* SIDEBAR */}
         <aside
           className={`fixed inset-y-0 left-0 z-40 flex w-64 flex-col border-r border-white/10 bg-[#111] transition-transform lg:sticky lg:top-0 lg:h-screen lg:translate-x-0 ${
@@ -317,9 +455,13 @@ function AdminDashboard() {
                 <div className="rounded-xl bg-red-500 p-3">
                   <ChefHat size={22} />
                 </div>
-                <div>
-                  <p className="font-semibold">Restaurant</p>
-                  <p className="text-xs text-neutral-400">Owner Dashboard</p>
+                <div className="min-w-0">
+                  <p className="truncate font-semibold">
+                    {user?.name || "Restaurant"}
+                  </p>
+                  <p className="truncate text-xs text-neutral-400">
+                    {user?.email || "Owner Dashboard"}
+                  </p>
                 </div>
               </div>
             </div>
@@ -402,20 +544,93 @@ function AdminDashboard() {
               </div>
             </div>
 
-            <button
-              onClick={() => loadDashboard(true)}
-              disabled={refreshing}
-              className="flex items-center gap-2 rounded-xl border border-white/10 bg-[#151515] px-4 py-2.5 text-xs text-neutral-300 hover:text-white"
-            >
-              <RefreshCw
-                size={15}
-                className={refreshing ? "animate-spin" : ""}
-              />
-              Refresh
-            </button>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={testSound}
+                title="Test new order sound"
+                className="hidden sm:flex items-center gap-1.5 rounded-xl border border-white/10 bg-[#151515] px-3 py-2.5 text-xs text-neutral-300 hover:text-white"
+              >
+                <BellRing size={15} className="text-amber-400" />
+                Test Ting
+              </button>
+
+              <button
+                type="button"
+                onClick={toggleSound}
+                title={soundEnabled ? "Mute order sound" : "Enable order sound"}
+                className={`flex items-center gap-1.5 rounded-xl border px-3 py-2.5 text-xs transition ${
+                  soundEnabled
+                    ? "border-green-500/30 bg-green-500/10 text-green-400 hover:bg-green-500/20"
+                    : "border-white/10 bg-[#151515] text-neutral-400 hover:text-white"
+                }`}
+              >
+                {soundEnabled ? <Volume2 size={15} /> : <VolumeX size={15} />}
+                <span className="hidden sm:inline">
+                  {soundEnabled ? "Sound On" : "Muted"}
+                </span>
+              </button>
+
+              <button
+                onClick={() => loadDashboard(true)}
+                disabled={refreshing}
+                className="flex items-center gap-2 rounded-xl border border-white/10 bg-[#151515] px-4 py-2.5 text-xs text-neutral-300 hover:text-white"
+              >
+                <RefreshCw
+                  size={15}
+                  className={refreshing ? "animate-spin" : ""}
+                />
+                Refresh
+              </button>
+            </div>
           </header>
 
           <div className="mx-auto max-w-[1500px] space-y-6 p-4 sm:p-7">
+            {audioBlocked && soundEnabled && (
+              <button
+                type="button"
+                onClick={testSound}
+                className="flex w-full items-center gap-3 rounded-xl border border-amber-500/30 bg-amber-500/10 p-3.5 text-left text-xs text-amber-300 hover:bg-amber-500/15"
+              >
+                <Volume2 size={17} className="shrink-0" />
+                <span>
+                  Browser paused sound alerts until your first tap. Click here to enable the new order bell sound.
+                </span>
+              </button>
+            )}
+
+            {newOrderAlert && (
+              <div className="flex flex-wrap items-center gap-3 rounded-xl border border-green-500/30 bg-green-500/10 p-4 text-sm text-green-300">
+                <BellRing size={18} className="shrink-0 animate-bounce text-green-400" />
+                <span>
+                  New order <strong>#{newOrderAlert.orderNumber}</strong> received
+                  {newOrderAlert.totalAmount !== undefined
+                    ? ` (${money(newOrderAlert.totalAmount)})`
+                    : ""}
+                  !
+                </span>
+                <div className="ml-auto flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setTab("orders");
+                      setNewOrderAlert(null);
+                    }}
+                    className="rounded-lg bg-green-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-green-500"
+                  >
+                    View Orders
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setNewOrderAlert(null)}
+                    className="p-1 text-green-300 hover:text-white"
+                  >
+                    <X size={16} />
+                  </button>
+                </div>
+              </div>
+            )}
+
             {error && (
               <div className="flex items-center gap-3 rounded-xl border border-red-500/20 bg-red-500/10 p-4 text-sm text-red-300">
                 <AlertCircle size={18} />
@@ -622,7 +837,11 @@ function AdminDashboard() {
                                     <h3 className="font-bold">
                                       #{order.orderNumber}
                                     </h3>
-                                    <span className={`rounded-full border px-2.5 py-1 text-[10px] font-bold uppercase ${statusStyle(order.orderStatus)}`}>
+                                    <span
+                                      className={`rounded-full border px-2.5 py-1 text-[10px] font-bold uppercase ${statusStyle(
+                                        order.orderStatus
+                                      )}`}
+                                    >
                                       {order.orderStatus}
                                     </span>
                                   </div>
@@ -830,7 +1049,6 @@ function AdminDashboard() {
                                   {item.variant ? ` (${item.variant})` : ""}
                                 </td>
 
-                                {/* FIX: Backend field is quantitySold */}
                                 <td className="py-4 text-neutral-400">
                                   {Number(item.quantitySold || 0)}
                                 </td>

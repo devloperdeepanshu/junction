@@ -30,7 +30,7 @@ import { useAuth } from "../context/AuthContext";
 import { connectOwnerSocket } from "../services/socket";
 import {
   getSoundEnabled,
-  playNewOrderSound,
+  playNewOrderAlert,
   setSoundEnabled as persistSoundEnabled,
   unlockAudio,
 } from "../utils/notificationSound";
@@ -168,11 +168,13 @@ function AdminDashboard() {
       orderNumber: order.orderNumber || "New",
       totalAmount: order.totalAmount,
       brandId: order.brandId,
+      orderType: order.orderType,
+      tableNumber: order.tableNumber,
     });
 
     if (!soundEnabledRef.current) return;
 
-    const played = await playNewOrderSound();
+    const played = await playNewOrderAlert(order);
     setAudioBlocked(!played);
   }, []);
 
@@ -316,7 +318,10 @@ function AdminDashboard() {
     persistSoundEnabled(next);
 
     if (next) {
-      const played = await playNewOrderSound({ force: true });
+      const played = await playNewOrderAlert(
+        { orderType: "dine-in", tableNumber: "1" },
+        { force: true }
+      );
       setAudioBlocked(!played);
     } else {
       setAudioBlocked(false);
@@ -324,7 +329,10 @@ function AdminDashboard() {
   }
 
   async function testSound() {
-    const played = await playNewOrderSound({ force: true });
+    const played = await playNewOrderAlert(
+      { orderType: "dine-in", tableNumber: "5" },
+      { force: true }
+    );
     setAudioBlocked(!played);
   }
 
@@ -604,6 +612,11 @@ function AdminDashboard() {
                 <BellRing size={18} className="shrink-0 animate-bounce text-green-400" />
                 <span>
                   New order <strong>#{newOrderAlert.orderNumber}</strong> received
+                  {newOrderAlert.orderType === "dine-in"
+                    ? ` • Dine-in${newOrderAlert.tableNumber ? ` Table ${newOrderAlert.tableNumber}` : ""}`
+                    : newOrderAlert.orderType === "delivery"
+                    ? " • Delivery"
+                    : ""}
                   {newOrderAlert.totalAmount !== undefined
                     ? ` (${money(newOrderAlert.totalAmount)})`
                     : ""}

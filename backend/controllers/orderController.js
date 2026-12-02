@@ -153,6 +153,7 @@ async function createOrder(req, res) {
         brandId: order.brandId,
         totalAmount: order.totalAmount,
         orderType: order.orderType,
+        tableNumber: order.tableNumber,
         orderStatus: order.orderStatus,
         createdAt: order.createdAt
       });

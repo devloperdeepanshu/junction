@@ -1,6 +1,7 @@
 const SOUND_PREF_KEY = "ownerOrderSoundEnabled";
 
 let sharedAudioContext = null;
+let speechTimer = null;
 
 function getAudioContext() {
   if (typeof window === "undefined") return null;
@@ -24,6 +25,14 @@ function getSoundEnabled() {
 function setSoundEnabled(enabled) {
   if (typeof window === "undefined") return;
   localStorage.setItem(SOUND_PREF_KEY, String(Boolean(enabled)));
+
+  if (!enabled && typeof window !== "undefined" && "speechSynthesis" in window) {
+    if (speechTimer) {
+      clearTimeout(speechTimer);
+      speechTimer = null;
+    }
+    window.speechSynthesis.cancel();
+  }
 }
 
 async function unlockAudio() {
@@ -90,10 +99,93 @@ async function playNewOrderSound({ force = false } = {}) {
   return true;
 }
 
+function buildOrderAnnouncementText({ orderType, tableNumber } = {}) {
+  const cleanTable = String(tableNumber || "").trim();
+
+  if (orderType === "dine-in") {
+    if (cleanTable) {
+      return `New order received. Table number ${cleanTable}.`;
+    }
+    return "New dine in order received.";
+  }
+
+  if (orderType === "delivery") {
+    return "New delivery order received.";
+  }
+
+  return "New order received.";
+}
+
+function pickPreferredVoice(synth) {
+  const voices = synth.getVoices ? synth.getVoices() : [];
+  if (!voices.length) return null;
+
+  return (
+    voices.find((v) => v.lang?.toLowerCase() === "en-in") ||
+    voices.find((v) => v.lang?.toLowerCase().startsWith("en")) ||
+    voices[0]
+  );
+}
+
+function speakOrderAnnouncement(order = {}, { force = false } = {}) {
+  if (!force && !getSoundEnabled()) {
+    return false;
+  }
+
+  if (typeof window === "undefined" || !("speechSynthesis" in window)) {
+    return false;
+  }
+
+  try {
+    const synth = window.speechSynthesis;
+    const message = buildOrderAnnouncementText(order);
+    const utterance = new SpeechSynthesisUtterance(message);
+
+    const voice = pickPreferredVoice(synth);
+    if (voice) {
+      utterance.voice = voice;
+      utterance.lang = voice.lang;
+    } else {
+      utterance.lang = "en-IN";
+    }
+
+    utterance.rate = 0.95;
+    utterance.pitch = 1.0;
+    utterance.volume = 1.0;
+
+    synth.cancel();
+    synth.speak(utterance);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+async function playNewOrderAlert(order = {}, { force = false } = {}) {
+  const played = await playNewOrderSound({ force });
+
+  if (!played) {
+    return false;
+  }
+
+  if (speechTimer) {
+    clearTimeout(speechTimer);
+  }
+
+  speechTimer = setTimeout(() => {
+    speechTimer = null;
+    speakOrderAnnouncement(order, { force });
+  }, 550);
+
+  return true;
+}
+
 export {
   getSoundEnabled,
   setSoundEnabled,
   unlockAudio,
   isAudioRunning,
   playNewOrderSound,
+  speakOrderAnnouncement,
+  playNewOrderAlert,
 };

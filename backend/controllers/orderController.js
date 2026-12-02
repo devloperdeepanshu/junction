@@ -1,6 +1,7 @@
 
 import Order from "../models/Order.js";
 import { calculateVerifiedItems } from "../utils/menuPricing.js";
+import { sendOrderStatusSms } from "../services/smsService.js";
 
 function normalizePhone(phone) {
   return String(phone || "").replace(/\s+/g, "");
@@ -158,6 +159,9 @@ async function createOrder(req, res) {
         createdAt: order.createdAt
       });
     }
+
+    // Send Zomato-style Order Received SMS asynchronously without blocking order response.
+    void sendOrderStatusSms(order, "received");
 
     return res.status(201).json({
       success: true,
